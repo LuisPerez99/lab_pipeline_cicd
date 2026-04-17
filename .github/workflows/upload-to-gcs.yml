@@ -6,25 +6,34 @@ on:
       - main
 
 jobs:
-  upload-report:
+  # 1. Descargar el código del repositorio
+  download-repository:
     runs-on: ubuntu-latest
 
     steps:
-      # 1. Descargar el código del repositorio
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # 2. Autenticar con Google Cloud usando el Service Account Key
+  # 2. Autenticar con Google Cloud usando el Service Account Key
+  authenticate:
+    runs-on: ubuntu-latest
+    steps:
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.GCP_SA_KEY }}
-
-      # 3. Configurar el Cloud SDK (instala gsutil y gcloud)
+  
+  # 3. Configurar el Cloud SDK (instala gsutil y gcloud)
+  setup-cloud-sdk:
+    runs-on: ubuntu-latest
+    steps:
       - name: Set up Cloud SDK
         uses: google-github-actions/setup-gcloud@v2
 
-      # 4. Subir el archivo al bucket
+  # 4. Subir el archivo al bucket
+  upload-file:
+    runs-on: ubuntu-latest
+    steps:
       - name: Upload file to Bucket
         run: |
           gsutil cp reporte.txt gs://mi-bucket-ci-pedro/
