@@ -6,34 +6,38 @@ on:
       - main
 
 jobs:
-  # 1. Descargar el código del repositorio
-  download-repository:
+  upload-report:
     runs-on: ubuntu-latest
 
     steps:
+      # 1. Descargar el código del repositorio
       - name: Checkout repository
         uses: actions/checkout@v4
 
-  # 2. Autenticar con Google Cloud usando el Service Account Key
-  authenticate:
-    runs-on: ubuntu-latest
-    steps:
+      # 2. Verificar que el archivo reporte.txt existe (puedes generar este archivo en pasos anteriores o asegurarte de que esté presente)
+      - name: Check if reporte.txt exists
+        run: |
+          if [ ! -f reporte.txt ]; then
+            echo "Error: reporte.txt not found!"
+            exit 1
+          fi
+
+      # 3. Autenticar con Google Cloud usando el Service Account Key
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.GCP_SA_KEY }}
-  
-  # 3. Configurar el Cloud SDK (instala gsutil y gcloud)
-  setup-cloud-sdk:
-    runs-on: ubuntu-latest
-    steps:
+
+      # 4. Configurar el Cloud SDK (instala gsutil y gcloud)
       - name: Set up Cloud SDK
         uses: google-github-actions/setup-gcloud@v2
 
-  # 4. Subir el archivo al bucket
-  upload-file:
-    runs-on: ubuntu-latest
-    steps:
+      # 5. Mostrar información del reporte
+      - name: show report info
+        run: |
+          ls -lh reporte.txt
+
+      # 6. Subir el archivo al bucket
       - name: Upload file to Bucket
         run: |
           gsutil cp reporte.txt gs://mi-bucket-ci-pedro/
