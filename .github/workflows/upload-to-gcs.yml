@@ -1,0 +1,30 @@
+name: Upload Report to GCS
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  upload-report:
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. Descargar el código del repositorio
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 2. Autenticar con Google Cloud usando el Service Account Key
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      # 3. Configurar el Cloud SDK (instala gsutil y gcloud)
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      # 4. Subir el archivo al bucket
+      - name: Upload file to Bucket
+        run: |
+          gsutil cp reporte.txt gs://mi-bucket-ci-pedro/
