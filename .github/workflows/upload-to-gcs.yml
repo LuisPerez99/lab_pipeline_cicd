@@ -6,38 +6,106 @@ on:
       - main
 
 jobs:
-  upload-report:
+  validate-report:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Validate job context
+        run: |
+          set -euo pipefail
+          echo "[validate-report] Starting validation job"
+          echo "[validate-report] Repository: $GITHUB_REPOSITORY"
+          echo "[validate-report] Ref: $GITHUB_REF"
+          echo "[validate-report] SHA: $GITHUB_SHA"
+
       # 1. Descargar el código del repositorio
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Log workspace files after checkout
+        run: |
+          set -euo pipefail
+          echo "[validate-report] Listing repository root"
+          ls -la
+
       # 2. Verificar que el archivo reporte.txt existe (puedes generar este archivo en pasos anteriores o asegurarte de que esté presente)
       - name: Check if reporte.txt exists
         run: |
+          set -euo pipefail
+          echo "[validate-report] Checking if reporte.txt exists"
           if [ ! -f reporte.txt ]; then
-            echo "Error: reporte.txt not found!"
+            echo "[validate-report] ERROR: reporte.txt not found"
             exit 1
           fi
+          echo "[validate-report] reporte.txt found"
 
-      # 3. Autenticar con Google Cloud usando el Service Account Key
+      # 3. Mostrar información del reporte
+      - name: show report info
+        run: |
+          set -euo pipefail
+          echo "[validate-report] Report file details"
+          ls -lh reporte.txt
+          echo "[validate-report] First lines of reporte.txt"
+          head -n 20 reporte.txt || true
+
+      # 4. Publicar el reporte como artifact para el siguiente job
+      - name: Upload report artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-file
+          path: reporte.txt
+
+  upload-to-gcs:
+    runs-on: ubuntu-latest
+    needs: validate-report
+
+    steps:
+      - name: Upload job context
+        run: |
+          set -euo pipefail
+          echo "[upload-to-gcs] Starting upload job"
+          echo "[upload-to-gcs] Repository: $GITHUB_REPOSITORY"
+          echo "[upload-to-gcs] Ref: $GITHUB_REF"
+          echo "[upload-to-gcs] SHA: $GITHUB_SHA"
+
+      # 1. Descargar el artifact generado en el job anterior
+      - name: Download report artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: report-file
+
+      - name: Log downloaded artifact details
+        run: |
+          set -euo pipefail
+          echo "[upload-to-gcs] Listing downloaded files"
+          ls -la
+          echo "[upload-to-gcs] Confirming reporte.txt metadata"
+          ls -lh reporte.txt
+
+      # 2. Autenticar con Google Cloud usando el Service Account Key
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.GCP_SA_KEY }}
 
-      # 4. Configurar el Cloud SDK (instala gsutil y gcloud)
+      # 3. Configurar el Cloud SDK (instala gsutil y gcloud)
       - name: Set up Cloud SDK
         uses: google-github-actions/setup-gcloud@v2
 
-      # 5. Mostrar información del reporte
-      - name: show report info
+      - name: Verify Google Cloud CLI setup
         run: |
-          ls -lh reporte.txt
+          set -euo pipefail
+          echo "[upload-to-gcs] gcloud version"
+          gcloud --version
+          echo "[upload-to-gcs] gsutil version"
+          gsutil version -l | head -n 20
+          echo "[upload-to-gcs] Active authenticated accounts"
+          gcloud auth list
 
-      # 6. Subir el archivo al bucket
+      # 4. Subir el archivo al bucket
       - name: Upload file to Bucket
         run: |
+          set -euo pipefail
+          echo "[upload-to-gcs] Uploading reporte.txt to GCS bucket"
           gsutil cp reporte.txt gs://mi-bucket-ci-pedro/
+          echo "[upload-to-gcs] Upload completed"
